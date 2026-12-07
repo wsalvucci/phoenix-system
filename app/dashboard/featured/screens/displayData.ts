@@ -54,3 +54,33 @@ export function buildScenes(data: DisplayBoards): Scene[] {
   if (data.upcomingEvents.length) scenes.push({ kind: 'events', id: 'events', events: data.upcomingEvents.slice(0, 4) });
   return scenes;
 }
+
+export type WallPanel = { id: string; title: string; color: string | null; rows: DisplayRow[] };
+export type StandingsWallData = {
+  overall: DisplayRow[];
+  categories: WallPanel[];
+  grades: WallPanel[];
+  events: readonly DisplayEvent[];
+  /** Point-category name and color by point-group id, for labeling events. Ranked categories only. */
+  categoryById: ReadonlyMap<number, { title: string; color: string | null }>;
+};
+
+/**
+ * Every board on one static page (the whole-school board). Each panel is exactly one board, in
+ * server order, limited to ranks 1 to 10 (D9). A category or grade with no visible rows gets no panel.
+ */
+export function buildStandingsWall(data: DisplayBoards): StandingsWallData {
+  const panel = (board: DisplayBoard): WallPanel => ({ id: board.key, title: board.title, color: board.color, rows: visibleRows(toDisplayRows(board)) });
+  const categoryById = new Map<number, { title: string; color: string | null }>();
+  for (const board of data.pointGroups) {
+    const id = Number(board.key.replace(/^pg-/, ''));
+    if (board.key.startsWith('pg-') && Number.isInteger(id)) categoryById.set(id, { title: board.title, color: board.color });
+  }
+  return {
+    overall: visibleRows(toDisplayRows(data.overall)),
+    categories: data.pointGroups.map(panel).filter(p => p.rows.length > 0),
+    grades: data.grades.map(panel).filter(p => p.rows.length > 0),
+    events: data.upcomingEvents,
+    categoryById,
+  };
+}

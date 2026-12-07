@@ -1,0 +1,187 @@
+/* The whole-school board (/dashboard/global): every board on one static page.
+   Read up close (12-24 in) on a 40-60 in screen, so type is small and dense, unlike the across-the-hall
+   scenes in honor-board.css. Sizes are multiples of --u (10.8 px at 1920x1080, 2x at 4K) so the layout
+   is identical at any resolution. Colors are tokens only. */
+
+.hb-wall-dense { --hbd-gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.55); }
+.hb-wall-dense .hb-canvas { padding: calc(var(--u) * 2.2) calc(var(--u) * 2.6) calc(var(--u) * 2.4); }
+.hb-wall-dense .hb-corner { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+.hb-wall-dense .hb-corner[data-c="tl"] { top: calc(var(--u) * 0.6); left: calc(var(--u) * 0.6); }
+.hb-wall-dense .hb-corner[data-c="tr"] { top: calc(var(--u) * 0.6); right: calc(var(--u) * 0.6); }
+.hb-wall-dense .hb-corner[data-c="bl"] { bottom: calc(var(--u) * 0.6); left: calc(var(--u) * 0.6); }
+.hb-wall-dense .hb-corner[data-c="br"] { bottom: calc(var(--u) * 0.6); right: calc(var(--u) * 0.6); }
+
+.hbd { gap: 0; }
+
+/* ---------- Header ---------- */
+
+.hbd-head { flex: none; display: flex; align-items: baseline; gap: calc(var(--u) * 2); min-width: 0; line-height: 1.1; }
+.hbd-title { font-family: var(--hb-serif); font-weight: 600; font-size: calc(var(--u) * 3.2); color: hsl(var(--foreground)); white-space: nowrap; }
+.hbd-term { font-weight: 600; font-size: calc(var(--u) * 1.8); color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hbd-meta { margin-left: auto; display: flex; align-items: baseline; gap: calc(var(--u) * 1.5); font-weight: 600; white-space: nowrap; }
+.hbd-clock { font-size: calc(var(--u) * 1.8); color: hsl(var(--foreground)); }
+.hbd-mark { font-size: calc(var(--u) * 1.5); color: hsl(var(--muted-foreground)); }
+.hb-wall-dense .hbd-rule { --hb-divider-h: calc(var(--u) * 1.4); margin: calc(var(--u) * 0.5) 0 calc(var(--u) * 1); flex: none; }
+
+/* ---------- Columns: overall | categories + grades | coming up ---------- */
+
+.hbd-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 34) minmax(0, 1fr) calc(var(--u) * 30);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--hbd-gap);
+}
+.hbd-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--hbd-gap); }
+.hbd-band { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); }
+.hbd-band-label {
+  flex: none;
+  font-size: calc(var(--u) * 1.3);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--gilt-ink));
+}
+.honor-board.dark .hbd-band-label { color: hsl(var(--gilt)); }
+.hbd-band-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows: repeat(var(--lines, 1), minmax(0, 1fr)); gap: var(--hbd-gap); }
+/* Three or more panel lines (many categories): smaller rows so ten still fit in each panel. */
+.hbd-main[data-compact] { font-size: calc(var(--u) * 1.3); }
+.hbd-main[data-compact] .hbd-panel { padding: calc(var(--u) * 0.5) calc(var(--u) * 0.7); }
+.hbd-main[data-compact] .hbd-panel-head { font-size: calc(var(--u) * 1.45); padding-bottom: calc(var(--u) * 0.3); margin-bottom: calc(var(--u) * 0.2); }
+.hbd-main[data-compact] .hbd-row { grid-template-columns: calc(var(--u) * 1.9) minmax(0, 1fr) auto; gap: calc(var(--u) * 0.5); }
+.hbd-main[data-compact] .hbd-rows[data-grade] .hbd-row { grid-template-columns: calc(var(--u) * 1.9) minmax(0, 1fr) auto auto; }
+.hbd-main[data-compact] .hbd-rank { width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); font-size: calc(var(--u) * 1.05); }
+
+/* ---------- Panels ---------- */
+
+.hbd-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 0.9);
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--rule));
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.hbd-overall { border-top: 3px solid hsl(var(--gilt)); }
+.hbd-panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  min-width: 0;
+  padding-bottom: calc(var(--u) * 0.5);
+  margin-bottom: calc(var(--u) * 0.4);
+  border-bottom: 1px solid hsl(var(--rule));
+  font-family: var(--hb-serif);
+  font-weight: 600;
+  font-size: calc(var(--u) * 1.75);
+  line-height: 1.1;
+}
+.hbd-overall .hbd-panel-head, .hbd-events .hbd-panel-head { font-size: calc(var(--u) * 2.1); }
+.hbd-panel-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The point-category color: a small swatch beside the title, never a row color. */
+.hbd-swatch { flex: none; width: 0.7em; height: 0.7em; border-radius: 2px; box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.25); }
+
+/* ---------- Rows ---------- */
+
+/* Ten equal tracks, so rows line up across neighboring panels and a short board leaves calm space below. */
+.hbd-rows {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+.hbd-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 2.4) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  padding: 0 calc(var(--u) * 0.4);
+  border-radius: calc(var(--radius) * 0.6);
+  line-height: 1.1;
+}
+.hbd-rows[data-grade] .hbd-row { grid-template-columns: calc(var(--u) * 2.4) minmax(0, 1fr) auto auto; }
+.hbd-row:nth-child(even) { background: hsl(var(--muted) / 0.7); }
+.hbd-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: hsl(var(--foreground)); }
+.hbd-grade { font-size: 0.72em; font-weight: 600; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.hbd-points { font-family: var(--hb-serif); font-weight: 600; color: hsl(var(--gilt-ink)); white-space: nowrap; text-align: right; min-width: 2.6em; }
+.honor-board.dark .hbd-points { color: hsl(var(--gilt)); }
+
+/* The rank badge: rank fill and numeral, the only place a rank color appears. */
+.hbd-rank {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 2.4);
+  height: calc(var(--u) * 2.4);
+  border-radius: 50%;
+  background: hsl(var(--rank));
+  color: hsl(var(--rank-foreground));
+  box-shadow: inset 0 0 0 2px hsl(var(--rank-ink) / 0.6);
+  font-family: var(--hb-serif);
+  font-weight: 700;
+  font-size: calc(var(--u) * 1.3);
+  line-height: 1;
+}
+
+/* Overall: ranks 1 to 3 get taller rows and larger type. */
+.hbd-rows[data-featured] { grid-template-rows: repeat(3, minmax(0, 1.45fr)) repeat(7, minmax(0, 1fr)); font-size: calc(var(--u) * 1.75); }
+.hbd-rows[data-featured] .hbd-row { grid-template-columns: calc(var(--u) * 3) minmax(0, 1fr) auto auto; }
+.hbd-rows[data-featured] .hbd-rank { width: calc(var(--u) * 3); height: calc(var(--u) * 3); font-size: calc(var(--u) * 1.6); }
+.hbd-row[data-top] { font-size: calc(var(--u) * 2); }
+.hbd-row[data-top] .hbd-rank { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); font-size: calc(var(--u) * 2); }
+.hbd-rows[data-featured] .hbd-row[data-top] { grid-template-columns: calc(var(--u) * 3.6) minmax(0, 1fr) auto auto; }
+
+/* ---------- Rank key ---------- */
+
+.hbd-key {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.5) calc(var(--u) * 1);
+  margin-top: calc(var(--u) * 0.8);
+  padding-top: calc(var(--u) * 0.8);
+  border-top: 1px solid hsl(var(--rule));
+  font-size: calc(var(--u) * 1.25);
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+.hbd-key-item { display: flex; align-items: center; gap: calc(var(--u) * 0.5); white-space: nowrap; }
+.hbd-key .hbd-rank { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); }
+
+/* ---------- Coming up ---------- */
+
+.hbd-events-sub { flex: none; margin: 0 0 calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.25); color: hsl(var(--muted-foreground)); }
+.hbd-event-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: calc(var(--u) * 0.5); overflow: hidden; }
+.hbd-event { flex: none; display: grid; grid-template-columns: calc(var(--u) * 3.8) minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 0.8); padding: calc(var(--u) * 0.35) calc(var(--u) * 0.4); border-radius: calc(var(--radius) * 0.6); }
+.hbd-event:nth-child(even) { background: hsl(var(--muted) / 0.7); }
+.hbd-date { display: grid; justify-items: center; line-height: 1; padding: calc(var(--u) * 0.35) 0; border-radius: calc(var(--radius) * 0.6); background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+.hbd-date b { font-family: var(--hb-serif); font-size: calc(var(--u) * 1.7); }
+.hbd-date span { font-size: calc(var(--u) * 1); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.hbd-event-body { min-width: 0; display: grid; gap: calc(var(--u) * 0.2); }
+.hbd-event-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbd-event-meta { display: flex; align-items: center; gap: calc(var(--u) * 0.4); min-width: 0; font-size: calc(var(--u) * 1.2); color: hsl(var(--muted-foreground)); }
+.hbd-event-meta-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbd-more { flex: none; margin: calc(var(--u) * 0.5) 0 0; font-size: calc(var(--u) * 1.25); font-weight: 600; color: hsl(var(--muted-foreground)); }
+
+.hbd-empty { margin: auto 0; padding: calc(var(--u) * 1); text-align: center; font-size: calc(var(--u) * 1.4); color: hsl(var(--muted-foreground)); }
+.hbd-main-empty { flex: 1; display: grid; place-items: center; border: 1px dashed hsl(var(--rule)); border-radius: var(--radius); }
+
+/* A portrait screen stacks the columns; the page may then scroll. */
+@media (orientation: portrait) {
+  .hbd-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: auto; }
+  .hbd-band { flex: none; min-height: calc(var(--u) * 40); }
+  .hbd-overall { min-height: calc(var(--u) * 50); }
+}
+
+/* A long leader name wraps onto a second line instead of losing its last name. */
+.hbd-row[data-top] .hbd-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.05; }

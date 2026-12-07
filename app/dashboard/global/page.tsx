@@ -1,7 +1,7 @@
 "use client";
-import { OverallWall } from "@/components/display/OverallWall";
+import { StandingsWall } from "@/components/display/StandingsWall";
 
-/** The Hall of Honor: the overall top ten, one fixed scene for a lobby. It never rotates. */
+/** The whole-school board: overall, every point category, every grade and upcoming events on one static page. */
 export default function GlobalDashboard() {
-  return <OverallWall queryName="global-display" />;
+  return <StandingsWall queryName="global-display" />;
 }

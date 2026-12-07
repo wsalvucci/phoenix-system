@@ -1,0 +1,232 @@
+'use client';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DateTime } from 'luxon';
+import { getDisplayBoards } from '@/app/supaApi/server/dashboard/displayBoards';
+import { buildStandingsWall, formatPoints, type DisplayRow, type StandingsWallData, type WallPanel } from '@/app/dashboard/featured/screens/displayData';
+import type { DisplayEvent } from '@/app/supaApi/universal/displayTypes';
+import { displayRankTier } from '@/lib/rankTier';
+import { useDashboardSchool } from '@/app/dashboard/useDashboardSchool';
+import { useScoreSignal } from './useScoreSignal';
+import { WallStage, useWall } from './WallStage';
+import { MessageScene } from './ExtraScenes';
+import { OrnamentDivider } from './OrnamentDivider';
+import { WallControls } from './WallControls';
+import { chipColors } from './chipColor';
+import '@/app/dashboard/standings-wall.css';
+
+/** Upcoming events past this many collapse into a "+N more" line, so the column never scrolls. */
+const MAX_EVENTS = 14;
+/** Panels per line in a band. More wrap onto another line, and every panel line gets shorter rows. */
+const MAX_COLUMNS = 5;
+const panelLines = (n: number) => Math.ceil(n / MAX_COLUMNS);
+
+/**
+ * The whole-school board: every published board on one static page, for a large screen read up
+ * close. Overall on the left, point categories and grades in the middle, upcoming events on the
+ * right. Nothing rotates or scrolls; it renders exactly the DISPLAY payload (getDisplayBoards).
+ */
+export function StandingsWall({ queryName }: { queryName: string }) {
+  const [timeframe, setTimeframe] = useState<number | null>(null);
+  const [pulse, setPulse] = useState(0);
+  const queryClient = useQueryClient();
+  const { schoolId } = useDashboardSchool();
+  const query = useQuery({ queryKey: [queryName, schoolId, timeframe], enabled: schoolId !== null, queryFn: async () => {
+    const data = await getDisplayBoards(schoolId, timeframe);
+    if (!data) throw new Error('No dashboard data available');
+    return data;
+  }, refetchInterval: 60_000 });
+  useScoreSignal(schoolId, () => void queryClient.invalidateQueries({ queryKey: [queryName] }));
+
+  // A live update replays the divider shimmer once.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setPulse(p => p + 1);
+    const t = setTimeout(() => setPulse(0), 700);
+    return () => clearTimeout(t);
+  }, [query.dataUpdatedAt]);
+
+  const data = query.data;
+  const wall = useMemo(() => (data ? buildStandingsWall(data) : undefined), [data]);
+
+  if (!data || !wall) return (
+    <WallStage term={null}>
+      <div className="hb-scene">
+        <MessageScene
+          heading={query.isError ? 'We’ll be right back.' : 'A whole school of achievement.'}
+          sub={query.isError ? 'Check the connection or try again.' : 'Loading the latest standings…'}
+        >
+          {query.isError && <button className="hb-btn" onClick={() => void query.refetch()}>Retry</button>}
+        </MessageScene>
+      </div>
+    </WallStage>
+  );
+
+  const term = data.timeframes.find(t => t.id === data.timeframeId)?.name ?? null;
+  const nothing = !wall.overall.length && !wall.categories.length && !wall.grades.length;
+  const message = data.timeframeId === null
+    ? { heading: 'A new term is about to begin.', sub: 'Student achievements will appear as points are earned.' }
+    : nothing ? { heading: 'Your story starts here.', sub: 'Student achievements will appear as points are earned.' } : null;
+  const controls = <WallControls timeframes={data.timeframes} timeframe={timeframe} onTimeframe={setTimeframe} backLabel="All dashboards" />;
+
+  if (message) return (
+    <WallStage term={term} status={query.isError ? 'offline' : 'live'}>
+      <div className="hb-scene"><MessageScene heading={message.heading} sub={message.sub} /></div>
+      {controls}
+    </WallStage>
+  );
+
+  return (
+    <WallStage term={term} status={query.isError ? 'offline' : 'live'} dense>
+      <StandingsBoard wall={wall} pulse={pulse} />
+      {controls}
+    </WallStage>
+  );
+}
+
+/** The board itself, inside a dense WallStage. Pure: renders `wall` and nothing else. */
+export function StandingsBoard({ wall, pulse = 0 }: { wall: StandingsWallData; pulse?: number }) {
+  return (
+    <div className="hb-scene hbd">
+      <DenseHeader pulse={pulse} />
+      <div className="hbd-grid">
+        <section className="hbd-panel hbd-overall" aria-label="Overall leaders">
+          <PanelHead title="Overall leaders" />
+          {wall.overall.length
+            ? <Rows rows={wall.overall} showGrade featured />
+            : <p className="hbd-empty">The overall standings will appear as points are earned.</p>}
+          <RankKey />
+        </section>
+        <div className="hbd-main" data-compact={panelLines(wall.categories.length) + panelLines(wall.grades.length) > 2 ? '' : undefined}>
+          {wall.categories.length > 0 && <Band label="Point categories" panels={wall.categories} showGrade />}
+          {wall.grades.length > 0 && <Band label="Grades" panels={wall.grades} showGrade={false} />}
+          {!wall.categories.length && !wall.grades.length && (
+            <p className="hbd-empty hbd-main-empty">Category and grade standings will appear as points are earned.</p>
+          )}
+        </div>
+        <Events events={wall.events} categoryById={wall.categoryById} />
+      </div>
+    </div>
+  );
+}
+
+function DenseHeader({ pulse }: { pulse: number }) {
+  const { term, status, clock } = useWall();
+  return (
+    <>
+      <header className="hbd-head">
+        <h1 className="hbd-title">Hall of Honor</h1>
+        {term && <span className="hbd-term">{term}</span>}
+        <span className="hbd-meta">
+          {status === 'offline' && <span className="hbd-mark" role="status">Reconnecting</span>}
+          {status === 'paused' && <span className="hbd-mark">Paused</span>}
+          <span className="hbd-clock">{clock ?? ' '}</span>
+        </span>
+      </header>
+      <OrnamentDivider pulse={pulse} className="hbd-rule" />
+    </>
+  );
+}
+
+function PanelHead({ title, color }: { title: string; color?: string | null }) {
+  const chip = chipColors(color);
+  return (
+    <h2 className="hbd-panel-head">
+      {chip && <span className="hbd-swatch" style={{ background: chip.background }} aria-hidden="true" />}
+      <span className="hbd-panel-title">{title}</span>
+    </h2>
+  );
+}
+
+function Rows({ rows, showGrade, featured = false }: { rows: DisplayRow[]; showGrade: boolean; featured?: boolean }) {
+  return (
+    <ol className="hbd-rows" data-featured={featured ? '' : undefined} data-grade={showGrade ? '' : undefined}>
+      {rows.map((r, i) => (
+        <li key={r.key} className="hbd-row hb-in" data-top={featured && r.rank <= 3 ? '' : undefined} style={{ '--i': i } as CSSProperties}>
+          <span className="hbd-rank" data-rank-tier={displayRankTier(r.rank)}>{r.rank}</span>
+          <span className="hbd-name">{r.name}</span>
+          {showGrade && <span className="hbd-grade">{r.detail.replace(/^Grade /, 'Gr ')}</span>}
+          <span className="hbd-points">{formatPoints(r.points)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Band({ label, panels, showGrade }: { label: string; panels: WallPanel[]; showGrade: boolean }) {
+  const cols = Math.min(panels.length, MAX_COLUMNS);
+  const lines = panelLines(panels.length);
+  // At five across, the grade gives its room to the name.
+  const grade = showGrade && cols < MAX_COLUMNS;
+  return (
+    <section className="hbd-band" aria-label={label} style={{ flexGrow: lines } as CSSProperties}>
+      <h2 className="hbd-band-label">{label}</h2>
+      <div className="hbd-band-grid" style={{ '--cols': cols, '--lines': lines } as CSSProperties}>
+        {panels.map(p => (
+          <section key={p.id} className="hbd-panel" aria-label={p.title}>
+            <PanelHead title={p.title} color={p.color} />
+            <Rows rows={p.rows} showGrade={grade} />
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The rank colors, always beside their numerals (standing decision 5). Ranks above 10 never reach a wall. */
+function RankKey() {
+  const tiers: Array<[string, string]> = [['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th'], ['5', '5th'], ['top10', '6th–10th']];
+  return (
+    <div className="hbd-key" aria-label="Rank colors">
+      {tiers.map(([tier, label]) => (
+        <span key={tier} className="hbd-key-item"><span className="hbd-rank" data-rank-tier={tier} aria-hidden="true" />{label}</span>
+      ))}
+    </div>
+  );
+}
+
+/** A friendly day for the coming week; later dates rely on the date block alone. */
+function eventDay(iso: string, today: DateTime): string | null {
+  const date = DateTime.fromISO(iso).startOf('day');
+  const days = Math.round(date.diff(today, 'days').days);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days < 7) return date.toFormat('cccc');
+  return null;
+}
+
+/** Upcoming events: metadata only (name, date, category, points available), soonest first. */
+function Events({ events, categoryById }: { events: readonly DisplayEvent[]; categoryById: ReadonlyMap<number, { title: string; color: string | null }> }) {
+  const today = DateTime.now().startOf('day');
+  const shown = events.slice(0, MAX_EVENTS);
+  const more = events.length - shown.length;
+  return (
+    <aside className="hbd-panel hbd-events" aria-label="Coming up">
+      <PanelHead title="Coming up" />
+      <p className="hbd-events-sub">Events where you can earn points</p>
+      {shown.length ? (
+        <ol className="hbd-event-list">
+          {shown.map((e, i) => {
+            const category = e.pointGroupId !== null ? categoryById.get(e.pointGroupId) : undefined;
+            const date = DateTime.fromISO(e.date);
+            const chip = chipColors(category?.color);
+            return (
+              <li key={e.key} className="hbd-event hb-in" style={{ '--i': i } as CSSProperties}>
+                <span className="hbd-date"><b>{date.toFormat('d')}</b><span>{date.toFormat('LLL')}</span></span>
+                <span className="hbd-event-body">
+                  <span className="hbd-event-name">{e.name}</span>
+                  <span className="hbd-event-meta">
+                    {chip && <span className="hbd-swatch" style={{ background: chip.background }} aria-hidden="true" />}
+                    <span className="hbd-event-meta-text">{[eventDay(e.date, today), category?.title ?? 'School event', `up to ${formatPoints(e.maxPoints)} pts`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="hbd-empty">No upcoming events in this term yet. Keep an eye out for your next chance to earn points.</p>}
+      {more > 0 && <p className="hbd-more">+{more} more coming up</p>}
+    </aside>
+  );
+}

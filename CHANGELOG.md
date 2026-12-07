@@ -13,6 +13,7 @@ versioning: [SemVer](https://semver.org/). Rules for writing entries: `docs/RELE
 - The admin student page colors each rank by tier (gold, silver, bronze and the top 20), matching the student and Honor Board views.
 
 ### Changed
+- The whole-school board (`/dashboard/global`, "Whole-school board" on the dashboards page) is back to showing everything on one screen that never rotates or scrolls: the overall top ten, every point category, every grade, upcoming events and a rank color key. It uses small, dense type for a large screen read from a couple of feet away, and adds more panel lines with smaller rows when a school has many point categories.
 - Admin screens and the teacher scorebooks now say "Point categories" instead of "Point Groups" and "Competitions" instead of "Ranking Groups". Links and addresses are unchanged.
 - A parent with one child now opens straight to that child's page; "All my children" on that page shows the full list. Connecting a child with a school code lands on that child's page.
 - The teacher home lists only your groups and competitions: internal ID numbers and the stats row are gone, and the search box appears only once you have eight or more groups.
