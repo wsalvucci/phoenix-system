@@ -7,10 +7,12 @@
 --
 --   month_points  points earned in this cohort's measure in the last 30 days (inside the timeframe),
 --                 only when positive; otherwise null. Never negative.
---   rank_rise     how many places the student climbed in this cohort since 30 days ago (their rank on
---                 points dated before then), only when they climbed; otherwise null. A drop, no
---                 change, or no standing 30 days ago are all null and look the same. The earlier
---                 rank itself is never returned.
+--   rank_rise     how many places the student climbed in this cohort since 30 days ago, only when
+--                 they climbed AND their earlier rank was itself published, i.e. inside the cut of the
+--                 cohort as it stood 30 days ago (same shrink-only tie rule). Otherwise null. Since
+--                 display_rank + rank_rise is the earlier rank, this keeps that sum inside a list that
+--                 was already public: a climb from below the cut, a drop, no change and no standing a
+--                 month ago are all null and look the same.
 --   'month_gain'  a cohort ranked by points earned in the last 30 days, school-wide, with its own
 --                 publication cut (§3.3 rules 1 and 6). Its rows carry null month_points and
 --                 rank_rise; total_points is the 30-day figure.
@@ -109,9 +111,17 @@ begin
   ),
   -- Standing 30 days ago in the same cohort: the same rule (positive totals only) on earlier points.
   earlier_ranked as (
-    select t.id, rank() over (order by t.earlier desc)::integer as rnk
+    select t.id,
+      rank() over (order by t.earlier desc)::integer as rnk,
+      count(*) over (partition by t.earlier)::integer as band,
+      count(*) over ()::bigint as cohort_size
     from totals t
     where t.earlier > 0 and p_cohort_kind <> 'month_gain'
+  ),
+  -- Only earlier ranks that were inside that earlier cut, so the derivable earlier rank was public.
+  earlier_published as (
+    select e.id, e.rnk from earlier_ranked e
+    where e.rnk + e.band - 1 <= public.publication_cut(e.cohort_size)
   ),
   ranked as (
     select t.*,
@@ -125,7 +135,7 @@ begin
     case when p_cohort_kind <> 'month_gain' and r.recent > 0 then r.recent end,
     case when e.rnk > r.rnk then e.rnk - r.rnk end
   from ranked r
-  left join earlier_ranked e on e.id = r.id
+  left join earlier_published e on e.id = r.id
   -- Shrink-only ties: a row is published only if its whole tied band ends inside the cut.
   where r.rnk + r.band - 1 <= public.publication_cut(r.cohort_size)
   order by r.rnk, r.last_name, r.first_name;

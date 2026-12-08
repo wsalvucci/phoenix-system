@@ -22,8 +22,13 @@ Newest first. Each entry names the sections it changed.
   - **D10a. Rank rises and 30-day points are ALLOWED on DISPLAY; drops and earlier ranks stay
     DENIED** (narrows D10 for rises only). `display_cut` returns, per published row, `month_points`
     (points earned in that cohort in the last 30 days inside the timeframe) and `rank_rise` (places
-    climbed in that cohort since 30 days ago), each **null unless positive**. A drop, no change and
-    no standing a month ago are indistinguishable. The earlier rank is never returned. Rows are
+    climbed in that cohort since 30 days ago), each **null unless positive**. Because
+    `display_rank + rank_rise` is the earlier rank, `rank_rise` is returned **only when that earlier
+    rank was itself inside the cut of the cohort as it stood 30 days ago** (same shrink-only ties), so
+    the derivable earlier position was already public. A climb from below the earlier cut, a drop, no
+    change and no standing a month ago are indistinguishable (all null). Ranks are zero-sum: a shown
+    rise implies that published peers who were ahead now sit lower. That is accepted, since both
+    positions were inside a published list. Rows are
     still above the cut only, so a gain is shown only for a student already on that board.
     `displayCut.ts` drops any non-positive value again. A `month_gain` cohort ranks the school on
     30-day points with its own cut (§3.3 rules 1 and 6). The "Biggest climbs" panel is a re-sort of
