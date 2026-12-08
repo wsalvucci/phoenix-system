@@ -6,6 +6,7 @@ versioning: [SemVer](https://semver.org/). Rules for writing entries: `docs/RELE
 ## [Unreleased]
 
 ### Added
+- The whole-school board shows this month's gains: each student row has a small green line with places climbed (▲) and points earned in the last 30 days, plus "Most points this month" and "Biggest climbs this month" panels. Drops are never shown. Requires migration `20261208120000_display_monthly_gains`.
 - The school admin home shows a "Get your school ready" checklist (term, point categories, student groups, students, teachers) with one "Next" button, until the basics are in place.
 - Teachers who are not in any group yet see a plain message telling them to ask their school admin, instead of an empty page.
 - Hallway displays opened by a signed-in admin or teacher (`/dashboard/featured`, the Hall of Honor and podium walls) now refresh within a few seconds of a score being entered or changed in their school. Paired display screens keep refreshing every minute.

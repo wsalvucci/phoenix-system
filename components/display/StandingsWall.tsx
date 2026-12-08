@@ -17,6 +17,8 @@ import '@/app/dashboard/standings-wall.css';
 
 /** Upcoming events past this many collapse into a "+N more" line, so the column never scrolls. */
 const MAX_EVENTS = 14;
+/** The same, when the month board shares the column. */
+const MAX_EVENTS_WITH_MONTH = 7;
 /** Panels per line in a band. More wrap onto another line, and every panel line gets shorter rows. */
 const MAX_COLUMNS = 5;
 const panelLines = (n: number) => Math.ceil(n / MAX_COLUMNS);
@@ -91,13 +93,16 @@ export function StandingsBoard({ wall, pulse = 0 }: { wall: StandingsWallData; p
     <div className="hb-scene hbd">
       <DenseHeader pulse={pulse} />
       <div className="hbd-grid">
-        <section className="hbd-panel hbd-overall" aria-label="Overall leaders">
-          <PanelHead title="Overall leaders" />
-          {wall.overall.length
-            ? <Rows rows={wall.overall} showGrade featured />
-            : <p className="hbd-empty">The overall standings will appear as points are earned.</p>}
-          <RankKey />
-        </section>
+        <div className="hbd-col">
+          <section className="hbd-panel hbd-overall" aria-label="Overall leaders">
+            <PanelHead title="Overall leaders" />
+            {wall.overall.length
+              ? <Rows rows={wall.overall} showGrade featured />
+              : <p className="hbd-empty">The overall standings will appear as points are earned.</p>}
+            <RankKey />
+          </section>
+          {wall.climbers.length > 0 && <Climbers rows={wall.climbers} />}
+        </div>
         <div className="hbd-main" data-compact={panelLines(wall.categories.length) + panelLines(wall.grades.length) > 2 ? '' : undefined}>
           {wall.categories.length > 0 && <Band label="Point categories" panels={wall.categories} showGrade />}
           {wall.grades.length > 0 && <Band label="Grades" panels={wall.grades} showGrade={false} />}
@@ -105,7 +110,16 @@ export function StandingsBoard({ wall, pulse = 0 }: { wall: StandingsWallData; p
             <p className="hbd-empty hbd-main-empty">Category and grade standings will appear as points are earned.</p>
           )}
         </div>
-        <Events events={wall.events} categoryById={wall.categoryById} />
+        <div className="hbd-col">
+          {wall.monthGain && (
+            <section className="hbd-panel hbd-month" aria-label={wall.monthGain.title}>
+              <PanelHead title={wall.monthGain.title} />
+              <p className="hbd-events-sub">Points earned in the last 30 days</p>
+              <Rows rows={wall.monthGain.rows} showGrade />
+            </section>
+          )}
+          <Events events={wall.events} categoryById={wall.categoryById} max={wall.monthGain ? MAX_EVENTS_WITH_MONTH : MAX_EVENTS} />
+        </div>
       </div>
     </div>
   );
@@ -147,10 +161,44 @@ function Rows({ rows, showGrade, featured = false }: { rows: DisplayRow[]; showG
           <span className="hbd-rank" data-rank-tier={displayRankTier(r.rank)}>{r.rank}</span>
           <span className="hbd-name">{r.name}</span>
           {showGrade && <span className="hbd-grade">{r.detail.replace(/^Grade /, 'Gr ')}</span>}
-          <span className="hbd-points">{formatPoints(r.points)}</span>
+          <span className="hbd-pts">
+            <span className="hbd-points">{formatPoints(r.points)}</span>
+            <Gain row={r} />
+          </span>
         </li>
       ))}
     </ol>
+  );
+}
+
+/** This month's gains for a row: places climbed and points earned. Drops never reach the wall (D10a). */
+function Gain({ row }: { row: DisplayRow }) {
+  const rise = row.rankRise ?? 0;
+  const gained = row.monthPoints ?? 0;
+  if (rise <= 0 && gained <= 0) return null;
+  return (
+    <span className="hbd-gain">
+      {rise > 0 && <span className="hbd-rise" title="Places climbed this month">▲{rise}</span>}
+      {gained > 0 && <span className="hbd-gained" title="Points earned this month">+{formatPoints(gained)}</span>}
+    </span>
+  );
+}
+
+/** Overall leaders who climbed the most this month. A re-sort of the overall board; adds no one. */
+function Climbers({ rows }: { rows: DisplayRow[] }) {
+  return (
+    <section className="hbd-panel hbd-climbers" aria-label="Biggest climbs this month">
+      <PanelHead title="Biggest climbs this month" />
+      <ol className="hbd-climb-list">
+        {rows.map((r, i) => (
+          <li key={r.key} className="hbd-row hb-in" style={{ '--i': i } as CSSProperties}>
+            <span className="hbd-rank" data-rank-tier={displayRankTier(r.rank)}>{r.rank}</span>
+            <span className="hbd-name">{r.name}</span>
+            <span className="hbd-climb">▲{r.rankRise}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -197,9 +245,9 @@ function eventDay(iso: string, today: DateTime): string | null {
 }
 
 /** Upcoming events: metadata only (name, date, category, points available), soonest first. */
-function Events({ events, categoryById }: { events: readonly DisplayEvent[]; categoryById: ReadonlyMap<number, { title: string; color: string | null }> }) {
+function Events({ events, categoryById, max }: { events: readonly DisplayEvent[]; categoryById: ReadonlyMap<number, { title: string; color: string | null }>; max: number }) {
   const today = DateTime.now().startOf('day');
-  const shown = events.slice(0, MAX_EVENTS);
+  const shown = events.slice(0, max);
   const more = events.length - shown.length;
   return (
     <aside className="hbd-panel hbd-events" aria-label="Coming up">

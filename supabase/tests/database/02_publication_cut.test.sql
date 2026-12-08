@@ -80,8 +80,8 @@ select is(
   (select array_agg(a order by o) from (
      select a, o from unnest((select proargnames from pg_proc where proname = 'display_cut' and pronamespace = 'public'::regnamespace))
        with ordinality as t(a, o)) x where a not like 'p\_%'),
-  array['display_rank', 'first_name', 'last_name', 'grade', 'total_points'],
-  'display_cut returns only rank, names, grade and points: no id, no count'
+  array['display_rank', 'first_name', 'last_name', 'grade', 'total_points', 'month_points', 'rank_rise'],
+  'display_cut returns only rank, names, grade, points and gains: no id, no count, no earlier rank'
 );
 
 -- ---------------------------------------------------------------------------------------------

@@ -23,16 +23,18 @@ async function truth() {
     for (const g of [6, 7, 8, 9]) grades.set(g, await cut("grade", g));
     const groups = new Map<number, CutRow[]>();
     for (const pg of [1, 2]) groups.set(pg, await cut("point_group", pg));
+    const month = await cut("month_gain", null);
 
     const name = (r: CutRow) => `${r.first_name} ${r.last_name}`;
     const published = new Set<string>([
         ...overall.map(name),
         ...[...grades.values()].flat().map(name),
         ...[...groups.values()].flat().map(name),
+        ...month.map(name),
     ]);
     const { data: students } = await db.from("student").select("first_name, last_name").eq("school_id", 1);
     const everyone = (students ?? []).map((s) => `${s.first_name} ${s.last_name}`);
-    return { overall, grades, groups, published, hidden: everyone.filter((n) => !published.has(n)), name };
+    return { overall, grades, groups, month, published, hidden: everyone.filter((n) => !published.has(n)), name };
 }
 
 /** Collects the body of every server-action response the page receives. */
@@ -123,6 +125,7 @@ for (const who of ["admin", "teacher1"] as const) {
             // Nothing cycles: every grade and category board is on the page at once.
             for (const [grade, rows] of t.grades) await inOrder(`Grade ${grade}`, rows);
             for (const [id, label] of [[1, "Kindness"], [2, "Effort"]] as const) await inOrder(label, t.groups.get(id)!);
+            await inOrder("Most points this month", t.month);
             // An unranked category never gets a board.
             await expect(page.getByRole("region", { name: "Attendance", exact: true })).toHaveCount(0);
         });
