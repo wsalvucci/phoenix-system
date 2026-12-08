@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DisplayBoard, DisplayBoards } from '@/app/supaApi/universal/displayTypes';
-import { buildSlides, buildStandingsWall, toDisplayRows } from './displayData';
+import { buildSlides, buildStandingsWall, parseTimeframeSetting, toDisplayRows } from './displayData';
 
 const board = (key: string, title: string, count: number, color: string | null = null): DisplayBoard => ({
   key, title, color,
@@ -94,5 +94,13 @@ describe('monthly gains on the whole-school board', () => {
     expect(buildStandingsWall(empty).monthGain).toBeNull();
     const wall = buildStandingsWall({ ...empty, monthGain: board('month', 'Most points this month', 3) });
     expect(wall.monthGain?.rows.map(r => r.points)).toEqual([30, 20, 10]);
+  });
+});
+
+describe('whole-school board timeframe setting', () => {
+  it('reads active, a pinned id, or not chosen yet', () => {
+    expect(parseTimeframeSetting('active')).toEqual({ kind: 'active' });
+    expect(parseTimeframeSetting('12')).toEqual({ kind: 'pinned', id: 12 });
+    for (const raw of [null, '', 'abc', '-1', '1.5', 'Active']) expect(parseTimeframeSetting(raw)).toEqual({ kind: 'unset' });
   });
 });

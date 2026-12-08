@@ -60,7 +60,7 @@ const COUNT_PATTERNS: Array<[string, RegExp]> = [
 ];
 
 const BOARDS = [
-    "/dashboard/global?school=1",
+    "/dashboard/global?school=1&timeframe=active",
     "/dashboard/featured?school=1",
     "/dashboard/mobile?school=1",
 ];
@@ -103,7 +103,7 @@ for (const who of ["admin", "teacher1"] as const) {
 
         test("the whole-school board shows every board on one page, each panel exactly its own cut", async ({ page }) => {
             const t = await truth();
-            await page.goto("/dashboard/global?school=1");
+            await page.goto("/dashboard/global?school=1&timeframe=active");
             await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
             await settle(page);
             const inOrder = async (label: string, rows: CutRow[], exact = true) => {
@@ -130,9 +130,22 @@ for (const who of ["admin", "teacher1"] as const) {
             await expect(page.getByRole("region", { name: "Attendance", exact: true })).toHaveCount(0);
         });
 
+        test("opening the whole-school board without a timeframe asks which one, and keeps the answer in the URL", async ({ page }) => {
+            await page.goto("/dashboard/global?school=1");
+            await expect(page.getByText("Which timeframe should this screen show?")).toBeVisible({ timeout: 30_000 });
+            await page.getByRole("button", { name: /^Always the active timeframe/ }).click();
+            await page.waitForURL(/timeframe=active/);
+            expect(new URL(page.url()).searchParams.get("school")).toBe("1");
+            const t = await truth();
+            await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
+            await page.reload();
+            await expect(page.getByText("Which timeframe should this screen show?")).toHaveCount(0);
+            await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
+        });
+
         test("server responses behind the whole-school board carry no ids or counts", async ({ page }) => {
             const bodies = await captureActions(page);
-            await page.goto("/dashboard/global?school=1");
+            await page.goto("/dashboard/global?school=1&timeframe=active");
             await settle(page);
             await expect.poll(() => bodies.join("\n"), { timeout: 10_000 }).toContain("Ada");
             const all = bodies.join("\n");

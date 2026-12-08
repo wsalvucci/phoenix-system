@@ -1,16 +1,17 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { getDisplayBoards } from '@/app/supaApi/server/dashboard/displayBoards';
-import { buildStandingsWall, formatPoints, type DisplayRow, type StandingsWallData, type WallPanel } from '@/app/dashboard/featured/screens/displayData';
-import type { DisplayEvent } from '@/app/supaApi/universal/displayTypes';
+import { getDashboardViewerSummary } from '@/app/supaApi/server/dashboard/dashboardSchool';
+import { buildStandingsWall, formatPoints, parseTimeframeSetting, type DisplayRow, type StandingsWallData, type WallPanel } from '@/app/dashboard/featured/screens/displayData';
+import type { DisplayEvent, DisplayTimeframe } from '@/app/supaApi/universal/displayTypes';
 import { displayRankTier } from '@/lib/rankTier';
 import { useDashboardSchool } from '@/app/dashboard/useDashboardSchool';
 import { useScoreSignal } from './useScoreSignal';
 import { WallStage, useWall } from './WallStage';
 import { MessageScene } from './ExtraScenes';
-import { OrnamentDivider } from './OrnamentDivider';
 import { WallControls } from './WallControls';
 import { chipColors } from './chipColor';
 import '@/app/dashboard/standings-wall.css';
@@ -29,8 +30,20 @@ const panelLines = (n: number) => Math.ceil(n / MAX_COLUMNS);
  * right. Nothing rotates or scrolls; it renders exactly the DISPLAY payload (getDisplayBoards).
  */
 export function StandingsWall({ queryName }: { queryName: string }) {
-  const [timeframe, setTimeframe] = useState<number | null>(null);
-  const [pulse, setPulse] = useState(0);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const setting = parseTimeframeSetting(params.get('timeframe'));
+  const timeframe = setting.kind === 'pinned' ? setting.id : null;
+  // Keep the choice in the URL (with ?school= and ?mode=), so a reload or a kiosk restart keeps it.
+  const chooseTimeframe = (id: number | null) => {
+    const next = new URLSearchParams(params.toString());
+    next.set('timeframe', id === null ? 'active' : String(id));
+    router.replace(`${pathname}?${next.toString()}`);
+  };
+  // A paired display has nobody at it to choose, so it never stops at the setup step.
+  const viewer = useQuery({ queryKey: ['dashboardViewer'], queryFn: () => getDashboardViewerSummary(), staleTime: 5 * 60_000 });
+  const needsSetup = setting.kind === 'unset' && viewer.data?.kind === 'staff';
   const queryClient = useQueryClient();
   const { schoolId } = useDashboardSchool();
   const query = useQuery({ queryKey: [queryName, schoolId, timeframe], enabled: schoolId !== null, queryFn: async () => {
@@ -40,14 +53,6 @@ export function StandingsWall({ queryName }: { queryName: string }) {
   }, refetchInterval: 60_000 });
   useScoreSignal(schoolId, () => void queryClient.invalidateQueries({ queryKey: [queryName] }));
 
-  // A live update replays the divider shimmer once.
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    setPulse(p => p + 1);
-    const t = setTimeout(() => setPulse(0), 700);
-    return () => clearTimeout(t);
-  }, [query.dataUpdatedAt]);
 
   const data = query.data;
   const wall = useMemo(() => (data ? buildStandingsWall(data) : undefined), [data]);
@@ -65,12 +70,18 @@ export function StandingsWall({ queryName }: { queryName: string }) {
     </WallStage>
   );
 
+  if (needsSetup) return (
+    <WallStage term={null}>
+      <div className="hb-scene"><TimeframeSetup timeframes={data.timeframes} onChoose={chooseTimeframe} /></div>
+    </WallStage>
+  );
+
   const term = data.timeframes.find(t => t.id === data.timeframeId)?.name ?? null;
   const nothing = !wall.overall.length && !wall.categories.length && !wall.grades.length;
   const message = data.timeframeId === null
     ? { heading: 'A new term is about to begin.', sub: 'Student achievements will appear as points are earned.' }
     : nothing ? { heading: 'Your story starts here.', sub: 'Student achievements will appear as points are earned.' } : null;
-  const controls = <WallControls timeframes={data.timeframes} timeframe={timeframe} onTimeframe={setTimeframe} backLabel="All dashboards" />;
+  const controls = <WallControls timeframes={data.timeframes} timeframe={timeframe} onTimeframe={chooseTimeframe} backLabel="All dashboards" />;
 
   if (message) return (
     <WallStage term={term} status={query.isError ? 'offline' : 'live'}>
@@ -81,17 +92,17 @@ export function StandingsWall({ queryName }: { queryName: string }) {
 
   return (
     <WallStage term={term} status={query.isError ? 'offline' : 'live'} dense>
-      <StandingsBoard wall={wall} pulse={pulse} />
+      <StandingsBoard wall={wall} />
       {controls}
     </WallStage>
   );
 }
 
 /** The board itself, inside a dense WallStage. Pure: renders `wall` and nothing else. */
-export function StandingsBoard({ wall, pulse = 0 }: { wall: StandingsWallData; pulse?: number }) {
+export function StandingsBoard({ wall }: { wall: StandingsWallData }) {
   return (
     <div className="hb-scene hbd">
-      <DenseHeader pulse={pulse} />
+      <StatusMark />
       <div className="hbd-grid">
         <div className="hbd-col">
           <section className="hbd-panel hbd-overall" aria-label="Overall leaders">
@@ -125,22 +136,30 @@ export function StandingsBoard({ wall, pulse = 0 }: { wall: StandingsWallData; p
   );
 }
 
-function DenseHeader({ pulse }: { pulse: number }) {
-  const { term, status, clock } = useWall();
+/** The setup step: whoever opens the board picks what it shows, once. The choice lives in the URL. */
+export function TimeframeSetup({ timeframes, onChoose }: { timeframes: readonly DisplayTimeframe[]; onChoose: (id: number | null) => void }) {
+  const active = timeframes.find(t => t.isActive);
   return (
-    <>
-      <header className="hbd-head">
-        <h1 className="hbd-title">Hall of Honor</h1>
-        {term && <span className="hbd-term">{term}</span>}
-        <span className="hbd-meta">
-          {status === 'offline' && <span className="hbd-mark" role="status">Reconnecting</span>}
-          {status === 'paused' && <span className="hbd-mark">Paused</span>}
-          <span className="hbd-clock">{clock ?? ' '}</span>
-        </span>
-      </header>
-      <OrnamentDivider pulse={pulse} className="hbd-rule" />
-    </>
+    <div className="hb-center hb-in hbd-setup">
+      <h1 className="hb-heading">Which timeframe should this screen show?</h1>
+      <p className="hb-lede">It stays on your choice until you change it from the settings button in the bottom-right corner.</p>
+      <div className="hbd-setup-choices">
+        <button className="hb-btn" onClick={() => onChoose(null)}>
+          Always the active timeframe{active ? ` (now ${active.name})` : ''}
+        </button>
+        {timeframes.map(t => (
+          <button key={t.id} className="hb-btn" onClick={() => onChoose(t.id)}>{t.name}</button>
+        ))}
+      </div>
+    </div>
   );
+}
+
+/** No header band: every line goes to the boards. Only a lost connection shows, as a quiet corner mark. */
+function StatusMark() {
+  const { status } = useWall();
+  if (status === 'live') return null;
+  return <span className="hbd-mark" role="status">{status === 'offline' ? 'Reconnecting' : 'Paused'}</span>;
 }
 
 function PanelHead({ title, color }: { title: string; color?: string | null }) {

@@ -13,15 +13,10 @@
 
 .hbd { gap: 0; }
 
-/* ---------- Header ---------- */
+/* ---------- Status ---------- */
 
-.hbd-head { flex: none; display: flex; align-items: baseline; gap: calc(var(--u) * 2); min-width: 0; line-height: 1.1; }
-.hbd-title { font-family: var(--hb-serif); font-weight: 600; font-size: calc(var(--u) * 3.2); color: hsl(var(--foreground)); white-space: nowrap; }
-.hbd-term { font-weight: 600; font-size: calc(var(--u) * 1.8); color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.hbd-meta { margin-left: auto; display: flex; align-items: baseline; gap: calc(var(--u) * 1.5); font-weight: 600; white-space: nowrap; }
-.hbd-clock { font-size: calc(var(--u) * 1.8); color: hsl(var(--foreground)); }
-.hbd-mark { font-size: calc(var(--u) * 1.5); color: hsl(var(--muted-foreground)); }
-.hb-wall-dense .hbd-rule { --hb-divider-h: calc(var(--u) * 1.4); margin: calc(var(--u) * 0.5) 0 calc(var(--u) * 1); flex: none; }
+/* No header band. A lost connection shows as a quiet mark in the top-right corner, over the frame. */
+.hbd-mark { position: absolute; top: calc(var(--u) * 0.5); right: calc(var(--u) * 6); z-index: 2; font-size: calc(var(--u) * 1.3); font-weight: 600; color: hsl(var(--muted-foreground)); }
 
 /* ---------- Columns: overall | categories + grades | coming up ---------- */
 
@@ -205,3 +200,11 @@
 
 .hbd-month { flex: none; }
 .hbd-month .hbd-rows { flex: none; grid-template-rows: repeat(10, calc(var(--u) * 2.6)); }
+
+/* ---------- Setup step ---------- */
+
+.hbd-setup .hb-heading { font-size: calc(var(--u) * 5.5); }
+.hbd-setup .hb-lede { font-size: calc(var(--u) * 2.4); }
+.hbd-setup-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1.2); max-width: calc(var(--u) * 120); }
+.hbd-setup-choices .hb-btn { font-size: calc(var(--u) * 2); }
+.hbd-setup-choices .hb-btn:first-child { background: hsl(var(--gilt)); color: hsl(var(--gilt-foreground)); border-color: transparent; }

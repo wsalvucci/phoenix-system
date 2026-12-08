@@ -102,3 +102,15 @@ export function buildStandingsWall(data: DisplayBoards): StandingsWallData {
     categoryById,
   };
 }
+
+/**
+ * The whole-school board's `?timeframe=` setting, chosen once by whoever sets the screen up and kept
+ * in the URL so a reload or a kiosk restart shows the same term. "active" follows the school's active
+ * timeframe as it changes; a number pins one timeframe; anything else means "not chosen yet".
+ */
+export type TimeframeSetting = { kind: 'unset' } | { kind: 'active' } | { kind: 'pinned'; id: number };
+export function parseTimeframeSetting(raw: string | null): TimeframeSetting {
+  if (raw === 'active') return { kind: 'active' };
+  if (raw !== null && /^\d+$/.test(raw)) return { kind: 'pinned', id: Number(raw) };
+  return { kind: 'unset' };
+}
