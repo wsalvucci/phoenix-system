@@ -8,7 +8,8 @@
 //
 // What leaves: one already-cut list per cohort, from public.display_cut (one call per cohort), plus
 // school metadata (timeframe names, ranked point-group names and colours, upcoming event metadata).
-// No student id, no cohort size or other denominator, no per-event scores, no trends, no team panels.
+// No student id, no cohort size or other denominator, no per-event scores, no team panels, and no
+// trend beyond gains only (D10a): 30-day points and places climbed, never an earlier rank or a drop.
 //
 // Why service_role: a display device has no Postgres identity, and "top k of a set you may not read
 // row by row" is not a row policy. Every query below runs only after the viewer is authorized for
@@ -73,7 +74,8 @@ export async function getDisplayBoards(
 
     const emptyOverall: DisplayBoard = { key: cohortKey({ kind: "overall" }), title: "Overall", color: null, rows: [] };
     if (selected === null) {
-        return { timeframes, timeframeId: null, overall: emptyOverall, grades: [], pointGroups: [], upcomingEvents: [] };
+        const emptyMonth: DisplayBoard = { key: cohortKey({ kind: "monthGain" }), title: "Most points this month", color: null, rows: [] };
+        return { timeframes, timeframeId: null, overall: emptyOverall, grades: [], pointGroups: [], monthGain: emptyMonth, upcomingEvents: [] };
     }
 
     const grades = Array.from(new Set((gradesRes.data ?? []).map((s) => s.grade).filter((g): g is number => Number.isInteger(g))))
@@ -90,10 +92,11 @@ export async function getDisplayBoards(
     const today = DateTime.utc().toISODate() ?? "";
     const from = selected.starts_at > today ? selected.starts_at : today;
 
-    const [overall, gradeBoards, pointGroupBoards, eventsRes] = await Promise.all([
+    const [overall, gradeBoards, pointGroupBoards, monthGain, eventsRes] = await Promise.all([
         board({ kind: "overall" }, "Overall", null),
         Promise.all(grades.map((grade) => board({ kind: "grade", grade }, `Grade ${grade}`, null))),
         Promise.all(pointGroups.map((pg) => board({ kind: "pointGroup", pointGroupId: pg.id }, pg.name, pg.color))),
+        board({ kind: "monthGain" }, "Most points this month", null),
         supabase
             .from("point_event")
             .select("name, date, max_input, conversion_formula, point_group_id, student_group!inner(school_id, archived)")
@@ -131,6 +134,7 @@ export async function getDisplayBoards(
         overall,
         grades: gradeBoards.filter((b) => b.rows.length > 0),
         pointGroups: pointGroupBoards.filter((b) => b.rows.length > 0),
+        monthGain,
         upcomingEvents,
     };
 }

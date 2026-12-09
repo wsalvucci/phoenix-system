@@ -9,7 +9,7 @@ type Tile = { title: string; desc: string; endpoint: string };
 
 const MAIN_TILES: Tile[] = [
     { title: "Rotating highlights", desc: "Top students, spotlights and upcoming events, one after another. Best for a hallway screen.", endpoint: "featured" },
-    { title: "Top students", desc: "The school's top ten on one screen that stays put. Best for a lobby.", endpoint: "global" },
+    { title: "Whole-school board", desc: "Every leaderboard and upcoming event on one screen that stays put. Best for a large screen students walk up to.", endpoint: "global" },
 ];
 const QUIET_TILES: Tile[] = [
     { title: "Phone view", desc: "The same highlights, sized for a phone.", endpoint: "mobile" },
@@ -25,6 +25,14 @@ function Thumb({ kind }: { kind: string }) {
                 <div className="mx-auto grid h-full w-1/3 content-start gap-1 rounded-md border border-rule bg-card p-1.5">
                     <div className="mx-auto h-1.5 w-1/2 rounded-sm bg-foreground/60" />
                     {[0, 1, 2, 3, 4].map((i) => <div key={i} className="flex items-center gap-1"><span className="size-2 rounded-full bg-rank-ink/70" /><span className={`${bar} flex-1`} /></div>)}
+                </div>
+            ) : kind === "global" ? (
+                <div className="grid h-full grid-cols-[22fr_56fr_19fr] gap-1">
+                    <div className={`${plate} border-t-2 border-t-gilt`} />
+                    <div className="grid grid-rows-2 gap-1">
+                        {[0, 1].map((r) => <div key={r} className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map((i) => <div key={i} className={plate} />)}</div>)}
+                    </div>
+                    <div className={plate} />
                 </div>
             ) : (
                 <div className="grid h-full grid-cols-[36fr_64fr] gap-2">

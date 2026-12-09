@@ -6,6 +6,7 @@ versioning: [SemVer](https://semver.org/). Rules for writing entries: `docs/RELE
 ## [Unreleased]
 
 ### Added
+- The whole-school board shows this month's gains: each student row has a small green line with places climbed (▲) and points earned in the last 30 days, plus "Most points this month" and "Biggest climbs this month" panels. Drops are never shown. Requires migration `20261208120000_display_monthly_gains`.
 - The school admin home shows a "Get your school ready" checklist (term, point categories, student groups, students, teachers) with one "Next" button, until the basics are in place.
 - Teachers who are not in any group yet see a plain message telling them to ask their school admin, instead of an empty page.
 - Hallway displays opened by a signed-in admin or teacher (`/dashboard/featured`, the Hall of Honor and podium walls) now refresh within a few seconds of a score being entered or changed in their school. Paired display screens keep refreshing every minute.
@@ -13,6 +14,7 @@ versioning: [SemVer](https://semver.org/). Rules for writing entries: `docs/RELE
 - The admin student page colors each rank by tier (gold, silver, bronze and the top 20), matching the student and Honor Board views.
 
 ### Changed
+- The whole-school board (`/dashboard/global`, "Whole-school board" on the dashboards page) is back to showing everything on one screen that never rotates or scrolls: the overall top ten, every point category, every grade, upcoming events and a rank color key. It uses small, dense type for a large screen read from a couple of feet away, and adds more panel lines with smaller rows when a school has many point categories. There is no title bar: the whole screen goes to the boards. When staff open it, it first asks which timeframe to show (always the active one, or a specific one) and keeps the answer in the address (`?timeframe=active` or `?timeframe=<id>`) so reloads and kiosk restarts keep it. A paired display goes straight to the active timeframe.
 - Admin screens and the teacher scorebooks now say "Point categories" instead of "Point Groups" and "Competitions" instead of "Ranking Groups". Links and addresses are unchanged.
 - A parent with one child now opens straight to that child's page; "All my children" on that page shows the full list. Connecting a child with a school code lands on that child's page.
 - The teacher home lists only your groups and competitions: internal ID numbers and the stats row are gone, and the search box appears only once you have eight or more groups.

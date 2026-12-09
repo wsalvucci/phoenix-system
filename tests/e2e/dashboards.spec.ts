@@ -23,16 +23,18 @@ async function truth() {
     for (const g of [6, 7, 8, 9]) grades.set(g, await cut("grade", g));
     const groups = new Map<number, CutRow[]>();
     for (const pg of [1, 2]) groups.set(pg, await cut("point_group", pg));
+    const month = await cut("month_gain", null);
 
     const name = (r: CutRow) => `${r.first_name} ${r.last_name}`;
     const published = new Set<string>([
         ...overall.map(name),
         ...[...grades.values()].flat().map(name),
         ...[...groups.values()].flat().map(name),
+        ...month.map(name),
     ]);
     const { data: students } = await db.from("student").select("first_name, last_name").eq("school_id", 1);
     const everyone = (students ?? []).map((s) => `${s.first_name} ${s.last_name}`);
-    return { overall, grades, groups, published, hidden: everyone.filter((n) => !published.has(n)), name };
+    return { overall, grades, groups, month, published, hidden: everyone.filter((n) => !published.has(n)), name };
 }
 
 /** Collects the body of every server-action response the page receives. */
@@ -58,7 +60,7 @@ const COUNT_PATTERNS: Array<[string, RegExp]> = [
 ];
 
 const BOARDS = [
-    "/dashboard/global?school=1",
+    "/dashboard/global?school=1&timeframe=active",
     "/dashboard/featured?school=1",
     "/dashboard/mobile?school=1",
 ];
@@ -99,26 +101,51 @@ for (const who of ["admin", "teacher1"] as const) {
             });
         }
 
-        test("the whole-school board lists exactly the overall cut, in rank order, with shared ranks", async ({ page }) => {
+        test("the whole-school board shows every board on one page, each panel exactly its own cut", async ({ page }) => {
             const t = await truth();
-            await page.goto("/dashboard/global?school=1");
+            await page.goto("/dashboard/global?school=1&timeframe=active");
             await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
-            const text = await settle(page);
-            // Overall board: positions of each name in the page text follow the cut's order.
-            const positions = t.overall.map((r) => text.indexOf(t.name(r)));
-            expect(positions.every((p) => p >= 0)).toBe(true);
-            expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-            // The tie at the cut boundary (55 points) is dropped whole. The rebuilt Honor Board shows only the overall
-            // scene, so those two appear nowhere on the page.
-            expect(text).not.toContain("Jude Testcase");
-            expect(text).not.toContain("Kai Placeholder");
+            await settle(page);
+            const inOrder = async (label: string, rows: CutRow[], exact = true) => {
+                const panel = page.getByRole("region", { name: label, exact });
+                if (!rows.length) { await expect(panel).toHaveCount(0); return; }
+                const text = await panel.innerText();
+                // Positions of each name follow the cut's order (ties share a rank and keep server order).
+                const positions = rows.map((r) => text.indexOf(t.name(r)));
+                expect(positions.every((p) => p >= 0), `${label} lists its whole cut`).toBe(true);
+                expect([...positions].sort((a, b) => a - b), `${label} is in rank order`).toEqual(positions);
+                return text;
+            };
+            const overall = await inOrder("Overall leaders", t.overall);
+            // The tie at the overall cut boundary (55 points) is dropped whole from the overall panel.
+            expect(overall).not.toContain("Jude Testcase");
+            expect(overall).not.toContain("Kai Placeholder");
             expect(t.overall).toHaveLength(9);
             expect(t.overall.filter((r) => r.display_rank === 5)).toHaveLength(2);
+            // Nothing cycles: every grade and category board is on the page at once.
+            for (const [grade, rows] of t.grades) await inOrder(`Grade ${grade}`, rows);
+            for (const [id, label] of [[1, "Kindness"], [2, "Effort"]] as const) await inOrder(label, t.groups.get(id)!);
+            await inOrder("Most points this month", t.month);
+            // An unranked category never gets a board.
+            await expect(page.getByRole("region", { name: "Attendance", exact: true })).toHaveCount(0);
+        });
+
+        test("opening the whole-school board without a timeframe asks which one, and keeps the answer in the URL", async ({ page }) => {
+            await page.goto("/dashboard/global?school=1");
+            await expect(page.getByText("Which timeframe should this screen show?")).toBeVisible({ timeout: 30_000 });
+            await page.getByRole("button", { name: /^Always the active timeframe/ }).click();
+            await page.waitForURL(/timeframe=active/);
+            expect(new URL(page.url()).searchParams.get("school")).toBe("1");
+            const t = await truth();
+            await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
+            await page.reload();
+            await expect(page.getByText("Which timeframe should this screen show?")).toHaveCount(0);
+            await expect(page.locator("body")).toContainText(t.name(t.overall[0]), { timeout: 30_000 });
         });
 
         test("server responses behind the whole-school board carry no ids or counts", async ({ page }) => {
             const bodies = await captureActions(page);
-            await page.goto("/dashboard/global?school=1");
+            await page.goto("/dashboard/global?school=1&timeframe=active");
             await settle(page);
             await expect.poll(() => bodies.join("\n"), { timeout: 10_000 }).toContain("Ada");
             const all = bodies.join("\n");
@@ -145,7 +172,7 @@ test.describe("the hub", () => {
     test("offers every board and the pairing entry", async ({ page }) => {
         await page.goto("/dashboard");
         await settle(page);
-        for (const label of ["Rotating highlights", "Top students", "Phone view", "Pair a new display"]) {
+        for (const label of ["Rotating highlights", "Whole-school board", "Phone view", "Pair a new display"]) {
             await expect(page.locator("body")).toContainText(label);
         }
     });

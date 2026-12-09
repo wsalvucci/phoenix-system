@@ -1673,6 +1673,8 @@ export type Database = {
           first_name: string
           grade: number
           last_name: string
+          month_points: number
+          rank_rise: number
           total_points: number
         }[]
       }

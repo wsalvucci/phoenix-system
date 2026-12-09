@@ -18,6 +18,7 @@ export function cohortKey(cohort: Cohort): string {
         case "grade": return `grade-${cohort.grade}`;
         case "pointGroup": return `pg-${cohort.pointGroupId}`;
         case "studentGroup": return `sg-${cohort.studentGroupId}`;
+        case "monthGain": return "month";
     }
 }
 
@@ -27,6 +28,7 @@ function cohortArgs(cohort: Cohort): { kind: string; id: number | null } | null 
         case "grade": return Number.isInteger(cohort.grade) ? { kind: "grade", id: cohort.grade } : null;
         case "pointGroup": return Number.isInteger(cohort.pointGroupId) ? { kind: "point_group", id: cohort.pointGroupId } : null;
         case "studentGroup": return Number.isInteger(cohort.studentGroupId) ? { kind: "student_group", id: cohort.studentGroupId } : null;
+        case "monthGain": return { kind: "month_gain", id: null };
         default: return null;
     }
 }
@@ -65,5 +67,8 @@ export async function getDisplayCut(
         lastName: row.last_name,
         grade: row.grade,
         totalPoints: row.total_points,
+        // Gains only: anything not positive is dropped here too, whatever SQL returns.
+        monthPoints: row.month_points !== null && row.month_points > 0 ? row.month_points : null,
+        rankRise: row.rank_rise !== null && row.rank_rise > 0 ? row.rank_rise : null,
     }));
 }

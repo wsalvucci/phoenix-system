@@ -3,7 +3,8 @@
 **Status:** canonical. This document governs what data may reach which audience.
 **Scope:** every surface, server action, API route, and return type in this repository.
 **Owner:** disclosure authority. Mechanism (RLS, policies, query scoping) is owned by `backend`.
-**Last ruling recorded:** 2026-10-14 — fourth audit of the live migrations and the code after the checkpoint
+**Last ruling recorded:** 2026-12-08 — product-owner ruling: monthly gains only on DISPLAY (§0, D10a).
+Earlier: 2026-10-14 — fourth audit of the live migrations and the code after the checkpoint
 (§11, D20–D24); backend plan rulings: mobile RPCs, letter edge cases,
 display pairing, cohort definitions (§10.12–§10.15, D14–D19); group-leader letter grades (§10.7, D13); rank colour
 system and the student's own link code (§10.10, §10.11, D8–D12); UX restructure and Victorian
@@ -15,6 +16,25 @@ retired, nearby lists reconciled (§9); dashboards are staff-only, DISPLAY tier 
 ## 0. Ruling log
 
 Newest first. Each entry names the sections it changed.
+
+- **2026-12-08 — Product-owner ruling: monthly gains on the whole-school board (§0 D10, §4 DISPLAY,
+  §7.4 item 13).** The product owner chose "gains only" for `/dashboard/global`.
+  - **D10a. Rank rises and 30-day points are ALLOWED on DISPLAY; drops and earlier ranks stay
+    DENIED** (narrows D10 for rises only). `display_cut` returns, per published row, `month_points`
+    (points earned in that cohort in the last 30 days inside the timeframe) and `rank_rise` (places
+    climbed in that cohort since 30 days ago), each **null unless positive**. Because
+    `display_rank + rank_rise` is the earlier rank, `rank_rise` is returned **only when that earlier
+    rank was itself inside the cut of the cohort as it stood 30 days ago** (same shrink-only ties), so
+    the derivable earlier position was already public. A climb from below the earlier cut, a drop, no
+    change and no standing a month ago are indistinguishable (all null). Ranks are zero-sum: a shown
+    rise implies that published peers who were ahead now sit lower. That is accepted, since both
+    positions were inside a published list. Rows are
+    still above the cut only, so a gain is shown only for a student already on that board.
+    `displayCut.ts` drops any non-positive value again. A `month_gain` cohort ranks the school on
+    30-day points with its own cut (§3.3 rules 1 and 6). The "Biggest climbs" panel is a re-sort of
+    the overall board and adds no one. Rises are styled as gains (green), which D10's "up and down
+    styled identically" no longer needs, because down is never shown. Migration
+    `20261208120000_display_monthly_gains.sql`; pgTAP `12_display_monthly_gains.test.sql`.
 
 - **2026-10-14 — Fourth audit: live migrations 20261014223115 to 20261014230650, and the code
   at b738532 and after (§7.4, §8, §9, §10.3, §10.7, §10.11, §10.12, §10.15, new §11).** The
@@ -398,7 +418,8 @@ screenshot of a hallway display outlives the school year.
   achievements **for students above the publication cut**, and aggregate/anonymous figures
   (school totals, grade-level averages, participation counts) subject to hard rule 5.
 - **Never:** any student below the cut, in any form; full rosters; a student's position once
-  it is outside the featured set; per-event or per-assignment scores; declining trends;
+  it is outside the featured set; per-event or per-assignment scores; declining trends (rank
+  rises and 30-day points above the cut are allowed, D10a);
   daily point history granular enough to reconstruct behavior; `link_code` (it is a
   credential, not data); `birthdate`; `gender`; notes; anything about teaching-assistant or
   disciplinary status; any denominator (§3.3 rule 3).

@@ -15,10 +15,11 @@ const DRIFT: Array<[number, number]> = [[0, 0], [1, 0], [1, 1], [0, 1]];
 /**
  * The wall owns its mode as a device setting: dark by default (hallway TVs are emissive), light
  * with ?mode=light. It does not follow the signed-in theme. Draws the stage, the one gilt corner
- * frame and the dwell progress line (`progress` is 0..1, or null for no line).
+ * frame and the dwell progress line (`progress` is 0..1, or null for no line). `dense` trims the frame
+ * margins for the many-panel whole-school board.
  */
-export function WallStage({ term, status = "live", progress = null, children }: {
-  term: string | null; status?: WallStatus; progress?: number | null; children: ReactNode;
+export function WallStage({ term, status = "live", progress = null, dense = false, children }: {
+  term: string | null; status?: WallStatus; progress?: number | null; dense?: boolean; children: ReactNode;
 }) {
   const light = useSearchParams().get("mode") === "light";
   const reduced = !!useReducedMotion();
@@ -42,7 +43,7 @@ export function WallStage({ term, status = "live", progress = null, children }: 
 
   return (
     <Ctx.Provider value={{ term, status, clock }}>
-      <div className={`honor-board hb-wall ${light ? "" : "dark"}`} style={drift}>
+      <div className={`honor-board hb-wall ${dense ? "hb-wall-dense" : ""} ${light ? "" : "dark"}`} style={drift}>
         <div className="hb-canvas">
           <div className="hb-frame" aria-hidden="true">
             {(["tl", "tr", "bl", "br"] as const).map((c) => <span key={c} className="hb-corner" data-c={c} />)}
