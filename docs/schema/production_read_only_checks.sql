@@ -27,11 +27,53 @@ rollback;
 
 
 -- 2. Duplicate profile rows (must be zero before 20261109120000_index_gaps.sql applies) ------------
+-- 20261109115900_merge_duplicate_user_profiles.sql merges them; 2a shows what it will do, 2b and 2c
+-- show where they came from and what points at them.
 begin transaction read only;
 select supabase_id, count(*) as rows, array_agg(id order by id) as user_ids
   from public."user"
  group by supabase_id
 having count(*) > 1;
+rollback;
+
+-- 2a. Duplicate profile rows in detail. Any account whose rows show DIFFERENT non-null admin_id,
+-- teacher_id or student_id makes the merge migration refuse; send those ids to backend first.
+-- Ids, timestamps and counts only; no names.
+-- Every row of every duplicated account, with what it holds and what points at it.
+begin transaction read only;
+with dup as (
+  select supabase_id from public."user" group by supabase_id having count(*) > 1
+)
+select u.supabase_id,
+       u.id                                   as user_id,
+       u.created_at                           as profile_created_at,
+       au.created_at                          as auth_created_at,
+       u.admin_id, u.teacher_id, u.student_id,
+       (u.first_name is not null)             as has_name,
+       (select count(*) from public.student s where s."linkedUser" = u.id)           as students_linked,
+       (select count(*) from public.teacher t where t.linked_user = u.id)            as teachers_linked,
+       (select count(*) from public.user_student_pair p where p.user_id = u.id)      as parent_links,
+       (select count(*) from public.link_attempt a where a.user_id = u.id)           as link_attempts
+  from public."user" u
+  join dup using (supabase_id)
+  left join auth.users au on au.id = u.supabase_id
+ order by u.supabase_id, u.id;
+rollback;
+
+-- 2b. Every trigger on auth.users. Expected: one row, on_auth_user_created -> handle_new_user.
+begin transaction read only;
+select t.tgname, p.proname as function_name, t.tgenabled
+  from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+ where t.tgrelid = 'auth.users'::regclass and not t.tgisinternal;
+rollback;
+
+-- 2c. Every foreign key that points at public."user" (production may have some the repo lacks).
+begin transaction read only;
+select conrelid::regclass as table_name, a.attname as column_name, confdeltype as on_delete
+  from pg_constraint c
+  join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+ where c.contype = 'f' and c.confrelid = 'public."user"'::regclass
+ order by 1, 2;
 rollback;
 
 
