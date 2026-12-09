@@ -24,6 +24,7 @@ versioning: [SemVer](https://semver.org/). Rules for writing entries: `docs/RELE
 - Nested group stripes on the admin Groups page use five consistent, readable colors instead of twenty pastels.
 
 ### Fixed
+- Accounts with two profile rows, which the web app could not load, are merged into one row that keeps every role and link, and sign-up can no longer create a second row. Requires migration `20261109115900_merge_duplicate_user_profiles`, which must apply before `20261109120000_index_gaps`.
 - Duplicating a teacher scorebook with "Advance by" in days works again (it failed with an error). Copies shifted by days, months or years now keep each event's time, and an event late on the last day of a term is no longer left out.
 - The scorebook duplication preview now shows the same new dates the copy will get, including for events late in the evening and month-end dates (for example, Jan 31 advanced by one month shows Feb 28). It also counts events that land outside the chosen destination term correctly.
 - Signing in after being sent to the login page from a hallway-display link is now covered by a test that returns you to the screen you asked for, including after a mistyped password.
