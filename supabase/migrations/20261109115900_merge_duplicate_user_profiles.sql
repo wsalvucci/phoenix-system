@@ -40,17 +40,17 @@ language plpgsql
 set search_path = ''
 as $$
 declare
+  -- The merge map, one entry per removed row: account, keeper, removed row. Arrays rather than a
+  -- temp table so plpgsql_check (supabase db lint) can see every relation the function uses.
+  _sids uuid[];
+  _keeps bigint[];
+  _drops bigint[];
   _conflict text;
   _fk record;
   _left bigint;
 begin
   -- No sign-up may add a row for an account while it is being merged.
   lock table public."user" in share row exclusive mode;
-
-  if to_regclass('pg_temp._merge_map') is not null then
-    drop table pg_temp._merge_map;
-  end if;
-  create temp table _merge_map (supabase_id uuid, keep_id bigint, drop_id bigint) on commit drop;
 
   with dup as (
     select u.supabase_id from public."user" u group by u.supabase_id having count(*) > 1
@@ -67,10 +67,11 @@ begin
     select s.*, first_value(s.id) over (partition by s.supabase_id order by s.score desc, s.id) as keep_id
       from scored s
   )
-  insert into _merge_map (supabase_id, keep_id, drop_id)
-  select r.supabase_id, r.keep_id, r.id from ranked r where r.id <> r.keep_id;
+  select array_agg(r.supabase_id order by r.id), array_agg(r.keep_id order by r.id), array_agg(r.id order by r.id)
+    into _sids, _keeps, _drops
+    from ranked r where r.id <> r.keep_id;
 
-  if not exists (select 1 from _merge_map) then
+  if _drops is null then
     return;
   end if;
 
@@ -80,7 +81,7 @@ begin
     from (
       select u.supabase_id, array_agg(u.id order by u.id)::text as ids
         from public."user" u
-       where u.supabase_id in (select m.supabase_id from _merge_map m)
+       where u.supabase_id = any (_sids)
        group by u.supabase_id
       having count(distinct u.admin_id) > 1
           or count(distinct u.teacher_id) > 1
@@ -104,7 +105,7 @@ begin
              (array_agg(u.student_id order by u.id) filter (where u.student_id is not null))[1] as student_id,
              (array_agg(u.first_name order by u.id) filter (where u.first_name is not null))[1] as first_name,
              (array_agg(u.last_name  order by u.id) filter (where u.last_name  is not null))[1] as last_name
-        from _merge_map m join public."user" u on u.id = m.drop_id
+        from unnest(_keeps, _drops) as m(keep_id, drop_id) join public."user" u on u.id = m.drop_id
        group by m.keep_id
     ) o
    where k.id = o.keep_id;
@@ -112,10 +113,10 @@ begin
   -- Parent links: merge as a set, keeping the earliest link date.
   insert into public.user_student_pair (user_id, student_id, created_at)
   select m.keep_id, p.student_id, min(p.created_at)
-    from public.user_student_pair p join _merge_map m on m.drop_id = p.user_id
+    from public.user_student_pair p join unnest(_keeps, _drops) as m(keep_id, drop_id) on m.drop_id = p.user_id
    group by m.keep_id, p.student_id
   on conflict (user_id, student_id) do nothing;
-  delete from public.user_student_pair p using _merge_map m where p.user_id = m.drop_id;
+  delete from public.user_student_pair p where p.user_id = any (_drops);
 
   -- Every other reference, wherever it lives.
   for _fk in
@@ -127,8 +128,9 @@ begin
        and c.conrelid <> 'public."user"'::regclass
        and cardinality(c.conkey) = 1
   loop
-    execute format('update %s t set %I = m.keep_id from _merge_map m where t.%I = m.drop_id',
-                   _fk.tbl, _fk.col, _fk.col);
+    execute format('update %s t set %I = m.keep_id from unnest($1, $2) as m(keep_id, drop_id) where t.%I = m.drop_id',
+                   _fk.tbl, _fk.col, _fk.col)
+      using _keeps, _drops;
   end loop;
 
   -- Nothing may still point at a row about to be deleted.
@@ -140,18 +142,18 @@ begin
        and c.confrelid = 'public."user"'::regclass
        and c.conrelid <> 'public."user"'::regclass
   loop
-    execute format('select count(*) from %s t where t.%I in (select m.drop_id from _merge_map m)',
-                   _fk.tbl, _fk.col) into _left;
+    execute format('select count(*) from %s t where t.%I = any ($1)', _fk.tbl, _fk.col)
+      into _left using _drops;
     if _left > 0 then
       raise exception '%.% still references % duplicate profile row(s); nothing was changed', _fk.tbl, _fk.col, _left;
     end if;
   end loop;
 
-  delete from public."user" u using _merge_map m where u.id = m.drop_id;
+  delete from public."user" u where u.id = any (_drops);
 
   return query
     select m.supabase_id, m.keep_id, array_agg(m.drop_id order by m.drop_id)
-      from _merge_map m
+      from unnest(_sids, _keeps, _drops) as m(supabase_id, keep_id, drop_id)
      group by m.supabase_id, m.keep_id
      order by m.supabase_id;
 end;
